@@ -7,7 +7,7 @@ networks:
 services:
   redis:
     image: redis:7-alpine
-    container_name: sak_redis
+    container_name: sky_redis
     ports:
       - "6379:6379"
     volumes:
@@ -18,8 +18,8 @@ services:
 
   app:
     build: .
-    image: sak_redis_app   # Your custom image name
-    container_name: sak_app
+    image: sky_redis_app   # Your custom image name
+    container_name: sky_app
     ports:
       - "8084:8084"
     environment:
