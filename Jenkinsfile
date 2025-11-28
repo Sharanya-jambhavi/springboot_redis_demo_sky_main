@@ -1,73 +1,61 @@
 pipeline {
     agent any
-    tools {
+
+    tools{
         maven 'maven'
     }
 
     environment {
-        APP_IMAGE = "sky_redis_app"
-        DOCKER_COMPOSE = "docker-compose.yml"
+        DOCKER_COMPOSE = "docker-compose"
     }
 
     stages {
 
+        stage('Clean Workspace') {
+            steps {
+                deleteDir()   // ensures a fresh workspace
+            }
+        }
+
         stage('Checkout Code') {
             steps {
-                git branch: 'main', url: 'YOUR_GIT_REPO_URL'
+                checkout scm
             }
         }
 
-        stage('Maven Build') {
+        stage('Build Maven JAR') {
             steps {
                 sh 'mvn clean package -DskipTests'
+                sh 'ls -al target'   // verify jar exists
             }
         }
 
-        stage('Build Docker Image') {
+        stage('Docker Compose Down (Remove Old Dev Env)') {
             steps {
-                script {
-                    sh "docker build -t ${APP_IMAGE}:latest ."
+                dir("${WORKSPACE}") {
+                    sh 'echo "Stopping Previous Containers..."'
+                    sh "${DOCKER_COMPOSE} down || true"
                 }
             }
         }
 
-        stage('Stop Existing Containers') {
+        stage('Docker Compose Up (Run Dev Environment)') {
             steps {
-                script {
-                    // Stop running containers if present
-                    sh '''
-                    docker ps -q --filter "name=sak_app" | grep -q . && docker stop sak_app || true
-                    docker ps -q --filter "name=sak_redis" | grep -q . && docker stop sak_redis || true
-                    '''
+                dir("${WORKSPACE}") {
+                    sh 'echo "Starting New Dev Environment..."'
+                    sh "${DOCKER_COMPOSE} up -d --build"
                 }
             }
         }
 
-        stage('Start Using Docker Compose') {
-            steps {
-                sh "docker-compose -f ${DOCKER_COMPOSE} up -d --build"
-            }
-        }
-
-        // Optional: Push App image to DockerHub
-        // Uncomment if needed
-        /*
-        stage('Push to DockerHub') {
-            steps {
-                script {
-                    docker.withRegistry('https://index.docker.io/v1/', 'dockerhub-credentials') {
-                        sh "docker tag ${APP_IMAGE}:latest YOUR_DOCKERHUB_USERNAME/${APP_IMAGE}:latest"
-                        sh "docker push YOUR_DOCKERHUB_USERNAME/${APP_IMAGE}:latest"
-                    }
-                }
-            }
-        }
-        */
     }
 
     post {
-        always {
-            echo "Pipeline completed!"
+        failure {
+            echo "Pipeline failed! Check logs."
+        }
+        success {
+            echo "Dev Environment started successfully with Docker Compose!"
         }
     }
 }
